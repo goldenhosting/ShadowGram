@@ -19,6 +19,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             build-essential cmake ninja-build pkg-config \
+            libboost-all-dev \
             qtbase5-dev qtbase5-private-dev qttools5-dev qttools5-dev-tools \
             libqt5svg5-dev libssl-dev liblzma-dev libzstd-dev libopenal-dev \
             libavcodec-dev libavformat-dev libswscale-dev libswresample-dev \
@@ -37,13 +38,17 @@ jobs:
           cd ..
           rm -rf ada
 
-      - name: Prepare Version & Environment
+      - name: Prepare Version File
         run: |
           mkdir -p ShadowGram-Desktop/Telegram/build
-          if [ ! -f ShadowGram-Desktop/Telegram/build/version ]; then
-            echo "5000000" > ShadowGram-Desktop/Telegram/build/version
-            echo "5.0.0" >> ShadowGram-Desktop/Telegram/build/version
-          fi
+          cat << 'EOF' > ShadowGram-Desktop/Telegram/build/version
+          AppVersion 5000000
+          AppVersionStr 5.0.0
+          AppVersionStrSmall 5.0.0
+          AppVersionStrMajor 5
+          BetaVersion 0
+          AlphaChannel 0
+          EOF
 
       - name: Run Build & Package
         run: |
