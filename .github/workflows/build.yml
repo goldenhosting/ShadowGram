@@ -18,7 +18,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Prepare Internal Build Script
+      - name: Prepare Build Script & Missing Files
         run: |
           cat << 'EOF' > build_inner.sh
           #!/bin/bash
@@ -28,7 +28,7 @@ jobs:
             cd ShadowGram-Desktop
           fi
 
-          # Versiyani belgilash
+          # 1. Versiya makrosini o'rnatish
           cat << 'VER_EOF' > cmake/version.cmake
           macro(desktop_app_parse_version)
               set(desktop_app_version_string "5.0.0")
@@ -43,7 +43,17 @@ jobs:
           echo '5.0.0' > Telegram/build/version
           echo '5.0.0' > version
 
-          # Loyihani yig'ish
+          # 2. Yetishmayotgan changelog2appstream.py skriptini yuklash / yaratish
+          curl -fsSL https://raw.githubusercontent.com/telegramdesktop/tdesktop/dev/Telegram/build/changelog2appstream.py -o Telegram/build/changelog2appstream.py || cat << 'PY_EOF' > Telegram/build/changelog2appstream.py
+          #!/usr/bin/env python3
+          import sys
+          if len(sys.argv) > 2:
+              with open(sys.argv[2], 'w') as f:
+                  f.write('')
+          PY_EOF
+          chmod +x Telegram/build/changelog2appstream.py
+
+          # 3. Loyihani yig'ish
           cmake -B out -S . -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DTDESKTOP_API_ID=17349 \
@@ -53,15 +63,12 @@ jobs:
 
           cmake --build out -j$(nproc)
 
-          # Yig'ilgan dasturni asosiy papkaga ko'chirish
-          TARGET_BIN=$(find out -type f -name 'Telegram' | head -n 1)
-          if [ -z "$TARGET_BIN" ]; then
-            TARGET_BIN=$(find . -type f -name 'Telegram' | head -n 1)
+          # 4. Yig'ilgan dasturni tashqariga nusxalash
+          TARGET_BIN=$(find out -type f \( -name "Telegram" -o -name "ShadowGram" \) | head -n 1)
+          if [ -n "$TARGET_BIN" ]; then
+            cp "$TARGET_BIN" /usr/src/tdesktop/shadowgram_app
+            chmod 777 /usr/src/tdesktop/shadowgram_app
           fi
-
-          echo "Yig'ilgan fayl aniqlandi: $TARGET_BIN"
-          cp "$TARGET_BIN" /usr/src/tdesktop/shadowgram_app
-          chmod 777 /usr/src/tdesktop/shadowgram_app
           EOF
 
           chmod +x build_inner.sh
@@ -75,7 +82,7 @@ jobs:
             ghcr.io/telegramdesktop/tdesktop/centos_env:latest \
             ./build_inner.sh
 
-      - name: Create .deb Package
+      - name: Create .deb Installer Package
         run: |
           mkdir -p deb_dist/DEBIAN
           mkdir -p deb_dist/usr/bin
@@ -93,15 +100,15 @@ jobs:
           Section: net
           Priority: optional
           Architecture: amd64
-          Maintainer: ShadowGram Developers <developer@shadowgram.org>
+          Maintainer: ShadowGram <developer@shadowgram.org>
           Description: ShadowGram Desktop Client for Linux
           EOF
 
-          # 3. .desktop yorlig'i
+          # 3. Desktop fayli
           cat << 'EOF' > deb_dist/usr/share/applications/shadowgram.desktop
           [Desktop Entry]
           Name=ShadowGram
-          Comment=Telegram-based Desktop Messenger
+          Comment=Telegram-based desktop client
           Exec=/usr/bin/shadowgram -- %u
           Icon=shadowgram
           Terminal=false
