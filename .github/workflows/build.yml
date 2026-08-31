@@ -18,7 +18,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Fix Workspace Permissions
+      - name: Fix Workspace Permissions (Pre-build)
         run: |
           chmod -R 777 $GITHUB_WORKSPACE
 
@@ -59,26 +59,34 @@ jobs:
                 -Doutput_name=\"Telegram\"
               
               cmake --build out -j\$(nproc)
-              
-              # Yig'ilgan faylni asosiy workspace'ga chiqaramiz
-              find out -type f -name 'Telegram' -o -name 'ShadowGram' | while read -r file; do
-                cp \"\$file\" /usr/src/tdesktop/ShadowGram
-                break
-              done
             "
 
-      - name: Create .deb Installer Package
+      - name: Fix Workspace Permissions (Post-build)
         run: |
+          sudo chmod -R 777 $GITHUB_WORKSPACE
+
+      - name: Create .deb Package
+        run: |
+          # 1. Yig'ilgan tayyor binar faylni topish
+          BIN_PATH=$(find . -type f \( -name "Telegram" -o -name "ShadowGram" \) ! -path "*/.git/*" ! -path "*/deb_dist/*" | head -n 1)
+          
+          if [ -z "$BIN_PATH" ]; then
+            echo "XATOLIK: Yig'ilgan binar fayl topilmadi!"
+            exit 1
+          fi
+          
+          echo "Binar fayl topildi: $BIN_PATH"
+
+          # 2. Deb strukturasi
           mkdir -p deb_dist/DEBIAN
           mkdir -p deb_dist/usr/bin
           mkdir -p deb_dist/usr/share/applications
           mkdir -p deb_dist/usr/share/icons/hicolor/512x512/apps
 
-          # 1. Binar faylni joylashtirish
-          cp ShadowGram deb_dist/usr/bin/shadowgram
+          cp "$BIN_PATH" deb_dist/usr/bin/shadowgram
           chmod 755 deb_dist/usr/bin/shadowgram
 
-          # 2. Boshqaruv fayli (control)
+          # 3. Control fayli
           cat << 'EOF' > deb_dist/DEBIAN/control
           Package: shadowgram
           Version: 5.0.0
@@ -89,11 +97,11 @@ jobs:
           Description: ShadowGram Desktop Messenger Client
           EOF
 
-          # 3. Linux menyusi uchun .desktop yorlig'i
+          # 4. Desktop yorlig'i
           cat << 'EOF' > deb_dist/usr/share/applications/shadowgram.desktop
           [Desktop Entry]
           Name=ShadowGram
-          Comment=Telegram-based desktop messenger
+          Comment=ShadowGram Desktop Messenger
           Exec=/usr/bin/shadowgram -- %u
           Icon=shadowgram
           Terminal=false
@@ -102,17 +110,18 @@ jobs:
           MimeType=x-scheme-handler/tg;
           EOF
 
-          # 4. Standart ikonka nusxalash (agar mavjud bo'lsa)
-          find . -name "*.png" -size +10k | head -n 1 | xargs -I {} cp {} deb_dist/usr/share/icons/hicolor/512x512/apps/shadowgram.png 2>/dev/null || true
+          # 5. Ikonka
+          find . -name "*.png" -size +10k ! -path "*/deb_dist/*" | head -n 1 | xargs -I {} cp {} deb_dist/usr/share/icons/hicolor/512x512/apps/shadowgram.png 2>/dev/null || true
 
-          # 5. .deb paketni yig'ish
+          # 6. .deb yig'ish
           dpkg-deb --build deb_dist shadowgram_5.0.0_amd64.deb
 
-      - name: Upload Binaries and .deb Package
+      - name: Upload .deb and Binary Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: ShadowGram-Linux-Package
           path: |
             shadowgram_5.0.0_amd64.deb
-            ShadowGram
-          if-no-files-found: error
+            **/out/bin/Telegram
+            **/out/Telegram
+          if-no-files-found: warn
