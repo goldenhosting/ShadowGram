@@ -11,12 +11,10 @@ jobs:
     timeout-minutes: 180
 
     steps:
-      - name: Checkout Config
+      - name: Checkout Repository
         uses: actions/checkout@v4
-
-      - name: Clone Telegram Desktop Source Fast
-        run: |
-          git clone --recursive --depth 1 https://github.com/telegramdesktop/tdesktop.git ShadowGram-Desktop
+        with:
+          submodules: recursive
 
       - name: Install Build Dependencies
         run: |
