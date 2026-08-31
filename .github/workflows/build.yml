@@ -18,76 +18,75 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Fix Workspace Permissions (Pre-build)
+      - name: Prepare Internal Build Script
         run: |
+          cat << 'EOF' > build_inner.sh
+          #!/bin/bash
+          set -e
+
+          if [ -d "ShadowGram-Desktop" ]; then
+            cd ShadowGram-Desktop
+          fi
+
+          # Versiyani belgilash
+          cat << 'VER_EOF' > cmake/version.cmake
+          macro(desktop_app_parse_version)
+              set(desktop_app_version_string "5.0.0")
+              set(desktop_app_version_macro "5000000")
+              set(output_name "Telegram")
+              set(bundle_identifier "com.tdesktop.Telegram")
+              set(bundle_entitlements "Telegram.entitlements")
+          endmacro()
+          VER_EOF
+
+          mkdir -p Telegram/build
+          echo '5.0.0' > Telegram/build/version
+          echo '5.0.0' > version
+
+          # Loyihani yig'ish
+          cmake -B out -S . -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DTDESKTOP_API_ID=17349 \
+            -DTDESKTOP_API_HASH=344583e45741c457fe1862106095a5eb \
+            -DDESKTOP_APP_VERSION_STRING="5.0.0" \
+            -Doutput_name="Telegram"
+
+          cmake --build out -j$(nproc)
+
+          # Yig'ilgan dasturni asosiy papkaga ko'chirish
+          TARGET_BIN=$(find out -type f -name 'Telegram' | head -n 1)
+          if [ -z "$TARGET_BIN" ]; then
+            TARGET_BIN=$(find . -type f -name 'Telegram' | head -n 1)
+          fi
+
+          echo "Yig'ilgan fayl aniqlandi: $TARGET_BIN"
+          cp "$TARGET_BIN" /usr/src/tdesktop/shadowgram_app
+          chmod 777 /usr/src/tdesktop/shadowgram_app
+          EOF
+
+          chmod +x build_inner.sh
           chmod -R 777 $GITHUB_WORKSPACE
 
-      - name: Build Inside Telegram Docker
+      - name: Run Build Inside Docker
         run: |
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/usr/src/tdesktop" \
             -w "/usr/src/tdesktop" \
             ghcr.io/telegramdesktop/tdesktop/centos_env:latest \
-            bash -c "
-              set -e
-              
-              PROJECT_DIR='/usr/src/tdesktop'
-              if [ -d 'ShadowGram-Desktop' ]; then
-                PROJECT_DIR='/usr/src/tdesktop/ShadowGram-Desktop'
-              fi
-              cd \$PROJECT_DIR
-              
-              # 1. Versiya sozlamasi
-              cat << 'EOF' > cmake/version.cmake
-              macro(desktop_app_parse_version)
-                  set(desktop_app_version_string \"5.0.0\")
-                  set(desktop_app_version_macro \"5000000\")
-                  set(output_name \"Telegram\")
-                  set(bundle_identifier \"com.tdesktop.Telegram\")
-                  set(bundle_entitlements \"Telegram.entitlements\")
-              endmacro()
-              EOF
-              
-              mkdir -p Telegram/build
-              echo '5.0.0' > Telegram/build/version
-              echo '5.0.0' > version
-              
-              # 2. CMake va Ninja orqali yig'ish
-              cmake -B out -S . -G Ninja \
-                -DCMAKE_BUILD_TYPE=Release \
-                -DTDESKTOP_API_ID=17349 \
-                -DTDESKTOP_API_HASH=344583e45741c457fe1862106095a5eb \
-                -DDESKTOP_APP_VERSION_STRING=\"5.0.0\" \
-                -Doutput_name=\"Telegram\"
-              
-              cmake --build out -j\$(nproc)
-              
-              # 3. Yig'ilgan binar faylni to'g'ridan-to'g'ri asosiy katalogga chiqarish
-              if [ -f 'out/bin/Telegram' ]; then
-                cp out/bin/Telegram /usr/src/tdesktop/shadowgram_bin
-              elif [ -f 'out/Telegram' ]; then
-                cp out/Telegram /usr/src/tdesktop/shadowgram_bin
-              else
-                FOUND=\$(find out -type f -name 'Telegram' | head -n 1)
-                cp \"\$FOUND\" /usr/src/tdesktop/shadowgram_bin
-              fi
-              
-              chmod 777 /usr/src/tdesktop/shadowgram_bin
-            "
+            ./build_inner.sh
 
-      - name: Build .deb Installer
+      - name: Create .deb Package
         run: |
-          # 1. Papka strukturasini yaratish
           mkdir -p deb_dist/DEBIAN
           mkdir -p deb_dist/usr/bin
           mkdir -p deb_dist/usr/share/applications
           mkdir -p deb_dist/usr/share/icons/hicolor/512x512/apps
 
-          # 2. Binar faylni joylashtirish
-          cp shadowgram_bin deb_dist/usr/bin/shadowgram
+          # 1. Binar faylni joylashtirish
+          cp shadowgram_app deb_dist/usr/bin/shadowgram
           chmod 755 deb_dist/usr/bin/shadowgram
 
-          # 3. Paket haqida ma'lumot (control)
+          # 2. Control fayli
           cat << 'EOF' > deb_dist/DEBIAN/control
           Package: shadowgram
           Version: 5.0.0
@@ -98,11 +97,11 @@ jobs:
           Description: ShadowGram Desktop Client for Linux
           EOF
 
-          # 4. Tizim menyusi uchun .desktop yorlig'i
+          # 3. .desktop yorlig'i
           cat << 'EOF' > deb_dist/usr/share/applications/shadowgram.desktop
           [Desktop Entry]
           Name=ShadowGram
-          Comment=Telegram-based desktop client
+          Comment=Telegram-based Desktop Messenger
           Exec=/usr/bin/shadowgram -- %u
           Icon=shadowgram
           Terminal=false
@@ -111,13 +110,10 @@ jobs:
           MimeType=x-scheme-handler/tg;
           EOF
 
-          # 5. Ikonka
-          ICON_SRC=$(find . -name "*.png" -size +5k ! -path "*/deb_dist/*" | head -n 1)
-          if [ -n "$ICON_SRC" ]; then
-            cp "$ICON_SRC" deb_dist/usr/share/icons/hicolor/512x512/apps/shadowgram.png
-          fi
+          # 4. Ikonka
+          find . -name "*.png" -size +5k ! -path "*/deb_dist/*" | head -n 1 | xargs -I {} cp {} deb_dist/usr/share/icons/hicolor/512x512/apps/shadowgram.png 2>/dev/null || true
 
-          # 6. .deb paketni yaratish
+          # 5. .deb yig'ish
           dpkg-deb --build deb_dist shadowgram_5.0.0_amd64.deb
 
       - name: Upload .deb and Standalone App
@@ -126,5 +122,5 @@ jobs:
           name: ShadowGram-Linux-Package
           path: |
             shadowgram_5.0.0_amd64.deb
-            shadowgram_bin
+            shadowgram_app
           if-no-files-found: error
