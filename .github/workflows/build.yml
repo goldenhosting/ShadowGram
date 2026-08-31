@@ -63,12 +63,14 @@ jobs:
               cmake --build out -j\$(nproc)
             "
 
-      - name: Upload Binary
+          - name: Upload Binary
         uses: actions/upload-artifact@v4
         with:
           name: ShadowGram-Linux-App
+          # Bu yerda out papkasidagi barcha fayllarni qidirishni buyuramiz:
           path: |
-            **/out/bin/Telegram
-            **/out/Telegram
-            **/out/bin/ShadowGram
-          if-no-files-found: warn
+            **/out/**/*
+            **/out/*
+            **/*Telegram*
+            **/*ShadowGram*
+          if-no-files-found: error # Agar fayl topilmasa, build qulasin va biz logda qayerda xato bo'lganini ko'raylik
