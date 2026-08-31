@@ -14,7 +14,7 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Install Qt6 and Full Dependencies
+      - name: Install Qt6 and Complete Build Stack
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -22,7 +22,8 @@ jobs:
             libboost-all-dev libprotobuf-dev protobuf-compiler \
             qt6-base-dev qt6-base-private-dev qt6-declarative-dev \
             qt6-svg-dev qt6-tools-dev qt6-tools-dev-tools \
-            libqt6core5compat6-dev libssl-dev liblzma-dev libzstd-dev liblz4-dev \
+            libqt6core5compat6-dev libqt6opengl6-dev libqt6dbus6 \
+            libssl-dev liblzma-dev libzstd-dev liblz4-dev \
             libopenal-dev libpulse-dev libva-dev libvdpau-dev \
             libavcodec-dev libavformat-dev libavfilter-dev libavutil-dev \
             libswscale-dev libswresample-dev \
@@ -42,23 +43,23 @@ jobs:
           cd ..
           rm -rf ada
 
-      - name: Configure and Build ShadowGram
+      - name: Setup Version & Build Environment
         run: |
-          # 1. Version fayllarini barcha yo'llarga joylash
+          # Barcha manbalar ichidagi 'build' papkasida to'g'ri formatdagi version faylini tayyorlash
           mkdir -p Telegram/build ShadowGram-Desktop/Telegram/build build/Telegram/build
-          cat << 'EOF' > version_content
-          AppVersion 5000000
-          AppVersionStr 5.0.0
-          AppVersionStrSmall 5.0.0
-          AppVersionStrMajor 5
-          BetaVersion 0
-          AlphaChannel 0
-          EOF
-          cp version_content Telegram/build/version 2>/dev/null || true
-          cp version_content ShadowGram-Desktop/Telegram/build/version 2>/dev/null || true
-          cp version_content build/version 2>/dev/null || true
+          
+          printf "AppVersion 5000000\nAppVersionStr 5.0.0\nAppVersionStrSmall 5.0.0\nAppVersionStrMajor 5\nBetaVersion 0\nAlphaChannel 0\n" > /tmp/td_version
+          
+          cp /tmp/td_version Telegram/build/version
+          cp /tmp/td_version ShadowGram-Desktop/Telegram/build/version
+          mkdir -p build && cp /tmp/td_version build/version
 
-          # 2. Qaysi papkada CMakeLists.txt borligini aniqlash
+          # Qt6 yo'llarini aniqlash
+          export Qt6_DIR=$(find /usr/lib -type d -name "Qt6" | head -n 1)
+          echo "Qt6_DIR=$Qt6_DIR" >> $GITHUB_ENV
+
+      - name: Configure and Compile ShadowGram
+        run: |
           if [ -f "CMakeLists.txt" ]; then
             SRC_DIR="."
           elif [ -f "ShadowGram-Desktop/CMakeLists.txt" ]; then
@@ -67,16 +68,15 @@ jobs:
             SRC_DIR="."
           fi
 
-          # 3. CMake konfiguratsiyasini to'g'ri parametrlar bilan ishga tushirish
           cmake -B build -S "$SRC_DIR" -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_PREFIX_PATH="/usr/lib/x86_64-linux-gnu/cmake/Qt6;/usr/include/x86_64-linux-gnu/qt6" \
+            -DCMAKE_PREFIX_PATH="/usr/lib/x86_64-linux-gnu/cmake;/usr/lib/x86_64-linux-gnu/cmake/Qt6;/usr/include/x86_64-linux-gnu/qt6" \
+            -DQt6_DIR="/usr/lib/x86_64-linux-gnu/cmake/Qt6" \
             -DDESKTOP_APP_USE_PACKAGED=ON \
             -DDESKTOP_APP_DISABLE_SPELLCHECK=OFF \
             -DTDESKTOP_API_ID=17349 \
             -DTDESKTOP_API_HASH=344583e45741c457fe1862106095a5eb
 
-          # 4. Kompilyatsiya qilish
           cmake --build build -j$(nproc)
 
       - name: Upload Artifact
