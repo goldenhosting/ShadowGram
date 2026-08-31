@@ -1,0 +1,46 @@
+name: Build ShadowGram Linux
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout Config
+        uses: actions/checkout@v4
+
+      - name: Clone Telegram Desktop Source Fast
+        run: |
+          git clone --recursive --depth 1 https://github.com/telegramdesktop/tdesktop.git ShadowGram-Desktop
+
+      - name: Install Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake ninja-build pkg-config \
+            qtbase5-dev qtbase5-private-dev qttools5-dev qttools5-dev-tools \
+            libqt5svg5-dev libssl-dev liblzma-dev libzstd-dev libopenal-dev \
+            libavcodec-dev libavformat-dev libswscale-dev libswresample-dev \
+            libpulse-dev libva-dev libvdpau-dev libxcb-keysyms1-dev \
+            libxcb-record0-dev libxcb-screensaver0-dev libxcb-render-util0-dev
+
+      - name: Run Build & Package
+        run: |
+          chmod +x package_linux.sh
+          ./package_linux.sh
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShadowGram-Linux-Binary
+          path: |
+            out/
+            build/
+            *.deb
+            *.AppImage
+          if-no-files-found: warn

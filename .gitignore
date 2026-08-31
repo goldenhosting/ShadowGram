@@ -1,0 +1,23 @@
+cat << 'EOF' > .gitignore
+build/
+**/build/
+out/
+**/out/
+bin/
+tdesktop_temp/
+
+# Arxiv va binar fayllar
+*.tar.gz
+*.zip
+*.deb
+*.AppImage
+
+# C++ va CMake oraliq og'ir fayllari
+*.o
+*.a
+*.so
+*.gch
+*.pch
+CMakeCache.txt
+CMakeFiles/
+EOF
