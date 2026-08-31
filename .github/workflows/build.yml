@@ -13,7 +13,7 @@ jobs:
       - name: Checkout Source Code
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # Git teglari va tarixini to'liq yuklaydi (versiya xatosini oldini oladi)
+          fetch-depth: 0 # Git tarixini to'liq yuklash (versiya aniqlash uchun muhim)
 
       - name: Fix Workspace Permissions
         run: |
@@ -28,23 +28,30 @@ jobs:
             bash -c "
               set -e
               
-              # 1. Kod papkasiga kiramiz
+              # 1. Kod joylashgan papkaga kiramiz
+              PROJECT_DIR='/usr/src/tdesktop'
               if [ -d 'ShadowGram-Desktop' ]; then
-                cd ShadowGram-Desktop
+                PROJECT_DIR='/usr/src/tdesktop/ShadowGram-Desktop'
               fi
+              cd \$PROJECT_DIR
               
-              # 2. CMake versiya skripti qidiradigan rasmiy faylni to'g'ri yaratamiz
-              # Bu faylda faqatgina versiya matni bo'lishi kerak
+              # 2. Xatoda ko'rsatilgan aniq manzilga 'version' faylini yaratamiz
+              # Fayl ichiga oddiygina versiya raqamini yozamiz
+              mkdir -p Telegram/build
+              echo '5.0.0' > Telegram/build/version
+              
+              # Qo'shimcha: Asosiy ildiz papkasiga ham nusxa tashlaymiz (har ehtimolga qarshi)
               echo '5.0.0' > version
               
-              # Qo'shimcha xavfsizlik: Agar CMakeLists.txt da versiya baribir o'qilmasa,
-              # uni to'g'ridan-to'g'ri CMake buyrug'i orqali uzatamiz
-              
-              # 3. Yig'ishni boshlaymiz
+              # 3. CMake loyihasini tayyorlash va yig'ish
+              # -DDESKTOP_APP_VERSION_STRING va -Doutput_name parametrlari orqali 
+              # CMakeLists.txt ichidagi bo'sh qolib ketayotgan o'zgaruvchilarni majburlab to'ldiramiz
               cmake -B out -S . -G Ninja \
                 -DCMAKE_BUILD_TYPE=Release \
                 -DTDESKTOP_API_ID=17349 \
-                -DTDESKTOP_API_HASH=344583e45741c457fe1862106095a5eb
+                -DTDESKTOP_API_HASH=344583e45741c457fe1862106095a5eb \
+                -DDESKTOP_APP_VERSION_STRING='5.0.0' \
+                -Doutput_name='Telegram'
               
               cmake --build out -j\$(nproc)
             "
