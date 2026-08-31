@@ -5,7 +5,6 @@ on:
     branches: [ "main", "master" ]
   workflow_dispatch:
 
-# Tizimdagi Node 24 ogohlantirishlarini o'chirish uchun muhit o'zgaruvchisi
 env:
   ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: true
 
@@ -32,14 +31,12 @@ jobs:
             bash -c "
               set -e
               
-              # 1. Kod papkasiga kirish
               PROJECT_DIR='/usr/src/tdesktop'
               if [ -d 'ShadowGram-Desktop' ]; then
                 PROJECT_DIR='/usr/src/tdesktop/ShadowGram-Desktop'
               fi
               cd \$PROJECT_DIR
               
-              # 2. Versiya skriptini zararsizlantirish
               cat << 'EOF' > cmake/version.cmake
               macro(desktop_app_parse_version)
                   set(desktop_app_version_string \"5.0.0\")
@@ -54,7 +51,6 @@ jobs:
               echo '5.0.0' > Telegram/build/version
               echo '5.0.0' > version
               
-              # 3. Loyihani sozlash va yig'ish
               cmake -B out -S . -G Ninja \
                 -DCMAKE_BUILD_TYPE=Release \
                 -DTDESKTOP_API_ID=17349 \
@@ -64,26 +60,59 @@ jobs:
               
               cmake --build out -j\$(nproc)
               
-              # 4. ENGM MUHIM QADAM: Yig'ilgan tayyor dasturni loyihaning bosh papkasiga olib chiqamiz
-              # Bu qadam dasturni qayerda yig'ilgan bo'lsa ham qidirib topib, workspace-ga nusxalaydi
-              echo '=== Yigʻilgan fayllarni qidirish va nusxalash ==='
-              find . -type f -name 'Telegram' -o -name 'ShadowGram' | while read -r file; do
-                echo \"Topilgan fayl: \$file\"
-                cp \"\$file\" /usr/src/tdesktop/
+              # Yig'ilgan faylni asosiy workspace'ga chiqaramiz
+              find out -type f -name 'Telegram' -o -name 'ShadowGram' | while read -r file; do
+                cp \"\$file\" /usr/src/tdesktop/ShadowGram
+                break
               done
             "
 
-      - name: Locate and Upload Binary
+      - name: Create .deb Installer Package
+        run: |
+          mkdir -p deb_dist/DEBIAN
+          mkdir -p deb_dist/usr/bin
+          mkdir -p deb_dist/usr/share/applications
+          mkdir -p deb_dist/usr/share/icons/hicolor/512x512/apps
+
+          # 1. Binar faylni joylashtirish
+          cp ShadowGram deb_dist/usr/bin/shadowgram
+          chmod 755 deb_dist/usr/bin/shadowgram
+
+          # 2. Boshqaruv fayli (control)
+          cat << 'EOF' > deb_dist/DEBIAN/control
+          Package: shadowgram
+          Version: 5.0.0
+          Section: net
+          Priority: optional
+          Architecture: amd64
+          Maintainer: ShadowGram <developer@shadowgram.org>
+          Description: ShadowGram Desktop Messenger Client
+          EOF
+
+          # 3. Linux menyusi uchun .desktop yorlig'i
+          cat << 'EOF' > deb_dist/usr/share/applications/shadowgram.desktop
+          [Desktop Entry]
+          Name=ShadowGram
+          Comment=Telegram-based desktop messenger
+          Exec=/usr/bin/shadowgram -- %u
+          Icon=shadowgram
+          Terminal=false
+          Type=Application
+          Categories=Network;InstantMessaging;Chat;
+          MimeType=x-scheme-handler/tg;
+          EOF
+
+          # 4. Standart ikonka nusxalash (agar mavjud bo'lsa)
+          find . -name "*.png" -size +10k | head -n 1 | xargs -I {} cp {} deb_dist/usr/share/icons/hicolor/512x512/apps/shadowgram.png 2>/dev/null || true
+
+          # 5. .deb paketni yig'ish
+          dpkg-deb --build deb_dist shadowgram_5.0.0_amd64.deb
+
+      - name: Upload Binaries and .deb Package
         uses: actions/upload-artifact@v4
         with:
-          name: ShadowGram-Linux-App
-          # Docker tashqarisida butun loyiha bo'ylab faqat ishga tushadigan fayllarni qidiramiz
+          name: ShadowGram-Linux-Package
           path: |
-            **/out/bin/Telegram
-            **/out/Telegram
-            **/out/bin/ShadowGram
-            **/out/ShadowGram
-            **/Telegram
-            **/ShadowGram
+            shadowgram_5.0.0_amd64.deb
+            ShadowGram
           if-no-files-found: error
-
