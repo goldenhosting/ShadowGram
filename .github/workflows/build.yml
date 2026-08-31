@@ -37,6 +37,7 @@ jobs:
               fi
               cd \$PROJECT_DIR
               
+              # 1. Versiya sozlamasi
               cat << 'EOF' > cmake/version.cmake
               macro(desktop_app_parse_version)
                   set(desktop_app_version_string \"5.0.0\")
@@ -51,6 +52,7 @@ jobs:
               echo '5.0.0' > Telegram/build/version
               echo '5.0.0' > version
               
+              # 2. CMake va Ninja orqali yig'ish
               cmake -B out -S . -G Ninja \
                 -DCMAKE_BUILD_TYPE=Release \
                 -DTDESKTOP_API_ID=17349 \
@@ -59,49 +61,48 @@ jobs:
                 -Doutput_name=\"Telegram\"
               
               cmake --build out -j\$(nproc)
+              
+              # 3. Yig'ilgan binar faylni to'g'ridan-to'g'ri asosiy katalogga chiqarish
+              if [ -f 'out/bin/Telegram' ]; then
+                cp out/bin/Telegram /usr/src/tdesktop/shadowgram_bin
+              elif [ -f 'out/Telegram' ]; then
+                cp out/Telegram /usr/src/tdesktop/shadowgram_bin
+              else
+                FOUND=\$(find out -type f -name 'Telegram' | head -n 1)
+                cp \"\$FOUND\" /usr/src/tdesktop/shadowgram_bin
+              fi
+              
+              chmod 777 /usr/src/tdesktop/shadowgram_bin
             "
 
-      - name: Fix Workspace Permissions (Post-build)
+      - name: Build .deb Installer
         run: |
-          sudo chmod -R 777 $GITHUB_WORKSPACE
-
-      - name: Create .deb Package
-        run: |
-          # 1. Yig'ilgan tayyor binar faylni topish
-          BIN_PATH=$(find . -type f \( -name "Telegram" -o -name "ShadowGram" \) ! -path "*/.git/*" ! -path "*/deb_dist/*" | head -n 1)
-          
-          if [ -z "$BIN_PATH" ]; then
-            echo "XATOLIK: Yig'ilgan binar fayl topilmadi!"
-            exit 1
-          fi
-          
-          echo "Binar fayl topildi: $BIN_PATH"
-
-          # 2. Deb strukturasi
+          # 1. Papka strukturasini yaratish
           mkdir -p deb_dist/DEBIAN
           mkdir -p deb_dist/usr/bin
           mkdir -p deb_dist/usr/share/applications
           mkdir -p deb_dist/usr/share/icons/hicolor/512x512/apps
 
-          cp "$BIN_PATH" deb_dist/usr/bin/shadowgram
+          # 2. Binar faylni joylashtirish
+          cp shadowgram_bin deb_dist/usr/bin/shadowgram
           chmod 755 deb_dist/usr/bin/shadowgram
 
-          # 3. Control fayli
+          # 3. Paket haqida ma'lumot (control)
           cat << 'EOF' > deb_dist/DEBIAN/control
           Package: shadowgram
           Version: 5.0.0
           Section: net
           Priority: optional
           Architecture: amd64
-          Maintainer: ShadowGram <developer@shadowgram.org>
-          Description: ShadowGram Desktop Messenger Client
+          Maintainer: ShadowGram Developers <developer@shadowgram.org>
+          Description: ShadowGram Desktop Client for Linux
           EOF
 
-          # 4. Desktop yorlig'i
+          # 4. Tizim menyusi uchun .desktop yorlig'i
           cat << 'EOF' > deb_dist/usr/share/applications/shadowgram.desktop
           [Desktop Entry]
           Name=ShadowGram
-          Comment=ShadowGram Desktop Messenger
+          Comment=Telegram-based desktop client
           Exec=/usr/bin/shadowgram -- %u
           Icon=shadowgram
           Terminal=false
@@ -111,17 +112,19 @@ jobs:
           EOF
 
           # 5. Ikonka
-          find . -name "*.png" -size +10k ! -path "*/deb_dist/*" | head -n 1 | xargs -I {} cp {} deb_dist/usr/share/icons/hicolor/512x512/apps/shadowgram.png 2>/dev/null || true
+          ICON_SRC=$(find . -name "*.png" -size +5k ! -path "*/deb_dist/*" | head -n 1)
+          if [ -n "$ICON_SRC" ]; then
+            cp "$ICON_SRC" deb_dist/usr/share/icons/hicolor/512x512/apps/shadowgram.png
+          fi
 
-          # 6. .deb yig'ish
+          # 6. .deb paketni yaratish
           dpkg-deb --build deb_dist shadowgram_5.0.0_amd64.deb
 
-      - name: Upload .deb and Binary Artifacts
+      - name: Upload .deb and Standalone App
         uses: actions/upload-artifact@v4
         with:
           name: ShadowGram-Linux-Package
           path: |
             shadowgram_5.0.0_amd64.deb
-            **/out/bin/Telegram
-            **/out/Telegram
-          if-no-files-found: warn
+            shadowgram_bin
+          if-no-files-found: error
