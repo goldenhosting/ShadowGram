@@ -14,7 +14,7 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Install Qt6 and Build Dependencies
+      - name: Install Qt6 and Full Dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -42,11 +42,11 @@ jobs:
           cd ..
           rm -rf ada
 
-      - name: Create Version File in All Paths
+      - name: Configure and Build ShadowGram
         run: |
-          for dir in "ShadowGram-Desktop/Telegram/build" "Telegram/build" "build"; do
-            mkdir -p "$dir"
-            cat << 'EOF' > "$dir/version"
+          # 1. Version fayllarini barcha yo'llarga joylash
+          mkdir -p Telegram/build ShadowGram-Desktop/Telegram/build build/Telegram/build
+          cat << 'EOF' > version_content
           AppVersion 5000000
           AppVersionStr 5.0.0
           AppVersionStrSmall 5.0.0
@@ -54,20 +54,39 @@ jobs:
           BetaVersion 0
           AlphaChannel 0
           EOF
-          done
+          cp version_content Telegram/build/version 2>/dev/null || true
+          cp version_content ShadowGram-Desktop/Telegram/build/version 2>/dev/null || true
+          cp version_content build/version 2>/dev/null || true
 
-      - name: Run Build & Package
-        run: |
-          chmod +x package_linux.sh
-          ./package_linux.sh
+          # 2. Qaysi papkada CMakeLists.txt borligini aniqlash
+          if [ -f "CMakeLists.txt" ]; then
+            SRC_DIR="."
+          elif [ -f "ShadowGram-Desktop/CMakeLists.txt" ]; then
+            SRC_DIR="ShadowGram-Desktop"
+          else
+            SRC_DIR="."
+          fi
+
+          # 3. CMake konfiguratsiyasini to'g'ri parametrlar bilan ishga tushirish
+          cmake -B build -S "$SRC_DIR" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="/usr/lib/x86_64-linux-gnu/cmake/Qt6;/usr/include/x86_64-linux-gnu/qt6" \
+            -DDESKTOP_APP_USE_PACKAGED=ON \
+            -DDESKTOP_APP_DISABLE_SPELLCHECK=OFF \
+            -DTDESKTOP_API_ID=17349 \
+            -DTDESKTOP_API_HASH=344583e45741c457fe1862106095a5eb
+
+          # 4. Kompilyatsiya qilish
+          cmake --build build -j$(nproc)
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
           name: ShadowGram-Linux-Binary
           path: |
-            out/
-            build/
-            *.deb
-            *.AppImage
+            build/bin/
+            build/Telegram/Telegram
+            build/Telegram/ShadowGram
+            build/*.deb
+            build/*.AppImage
           if-no-files-found: warn
