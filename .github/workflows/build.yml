@@ -12,6 +12,8 @@ jobs:
     steps:
       - name: Checkout Source Code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Git teglari va tarixini to'liq yuklaydi (versiya xatosini oldini oladi)
 
       - name: Fix Workspace Permissions
         run: |
@@ -31,16 +33,12 @@ jobs:
                 cd ShadowGram-Desktop
               fi
               
-              # 2. Xatolik manbasi bo'lgan rasmiy skriptni chetlab, versiyani qo'lda yozamiz
-              mkdir -p Telegram/build
-              cat << 'EOF' > Telegram/build/version
-          AppVersion 5000000
-          AppVersionStr 5.0.0
-          AppVersionStrSmall 5.0.0
-          AppVersionStrMajor 5
-          BetaVersion 0
-          AlphaChannel 0
-          EOF
+              # 2. CMake versiya skripti qidiradigan rasmiy faylni to'g'ri yaratamiz
+              # Bu faylda faqatgina versiya matni bo'lishi kerak
+              echo '5.0.0' > version
+              
+              # Qo'shimcha xavfsizlik: Agar CMakeLists.txt da versiya baribir o'qilmasa,
+              # uni to'g'ridan-to'g'ri CMake buyrug'i orqali uzatamiz
               
               # 3. Yig'ishni boshlaymiz
               cmake -B out -S . -G Ninja \
