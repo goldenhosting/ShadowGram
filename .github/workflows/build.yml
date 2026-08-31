@@ -28,12 +28,21 @@ jobs:
               if [ -d 'ShadowGram-Desktop' ]; then
                 cd ShadowGram-Desktop
               fi
-              
+
+              # Rasmiy Telegram tayyorgarlik skripti
+              if [ -f 'Telegram/build/prepare/linux.sh' ]; then
+                bash Telegram/build/prepare/linux.sh
+              else
+                mkdir -p Telegram/build
+                printf 'AppVersion 5000000\nAppVersionStr 5.0.0\nAppVersionStrSmall 5.0.0\nAppVersionStrMajor 5\nBetaVersion 0\nAlphaChannel 0\n' > Telegram/build/version
+              fi
+
+              # CMake konfiguratsiyasi va Ninja yig'ish
               cmake -B out -S . -G Ninja \
                 -DCMAKE_BUILD_TYPE=Release \
                 -DTDESKTOP_API_ID=17349 \
                 -DTDESKTOP_API_HASH=344583e45741c457fe1862106095a5eb
-              
+
               cmake --build out -j\$(nproc)
             "
 
