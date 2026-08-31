@@ -19,10 +19,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             build-essential cmake ninja-build pkg-config \
-            libboost-all-dev \
+            libboost-all-dev libprotobuf-dev protobuf-compiler \
             qtbase5-dev qtbase5-private-dev qttools5-dev qttools5-dev-tools \
             libqt5svg5-dev libssl-dev liblzma-dev libzstd-dev libopenal-dev \
-            libavcodec-dev libavformat-dev libswscale-dev libswresample-dev \
+            libavcodec-dev libavformat-dev libavfilter-dev libavutil-dev \
+            libswscale-dev libswresample-dev \
             libpulse-dev libva-dev libvdpau-dev libxcb-keysyms1-dev \
             libxcb-record0-dev libxcb-screensaver0-dev libxcb-render-util0-dev \
             libxxhash-dev libminizip-dev libopus-dev libexpected-dev libfmt-dev \
@@ -41,7 +42,8 @@ jobs:
       - name: Prepare Version File
         run: |
           mkdir -p ShadowGram-Desktop/Telegram/build
-          cat << 'EOF' > ShadowGram-Desktop/Telegram/build/version
+          mkdir -p Telegram/build
+          cat << 'EOF' | tee ShadowGram-Desktop/Telegram/build/version Telegram/build/version
           AppVersion 5000000
           AppVersionStr 5.0.0
           AppVersionStrSmall 5.0.0
