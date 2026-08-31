@@ -6,87 +6,39 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-linux:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 180
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/telegramdesktop/tdesktop/centos_env:latest
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout Source Code
         uses: actions/checkout@v4
 
-      - name: Install Qt6 and Complete Build Stack
+      - name: Build ShadowGram via Official Telegram Environment
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            build-essential cmake ninja-build pkg-config yasm nasm \
-            libboost-all-dev libprotobuf-dev protobuf-compiler \
-            qt6-base-dev qt6-base-private-dev qt6-declarative-dev \
-            qt6-svg-dev qt6-tools-dev qt6-tools-dev-tools \
-            libqt6core5compat6-dev libqt6opengl6-dev libqt6dbus6 \
-            libssl-dev liblzma-dev libzstd-dev liblz4-dev \
-            libopenal-dev libpulse-dev libva-dev libvdpau-dev \
-            libavcodec-dev libavformat-dev libavfilter-dev libavutil-dev \
-            libswscale-dev libswresample-dev \
-            libxcb-keysyms1-dev libxcb-record0-dev libxcb-screensaver0-dev \
-            libxcb-render-util0-dev libxkbcommon-dev libxkbcommon-x11-dev \
-            libxxhash-dev libminizip-dev libopus-dev libexpected-dev libfmt-dev \
-            libglib2.0-dev libgtk-3-dev libappindicator3-dev \
-            librnnoise-dev libhunspell-dev libopenh264-dev libavif-dev libjxl-dev 2>/dev/null || true
-
-      - name: Build and Install Ada URL Library
-        run: |
-          git clone --depth 1 https://github.com/ada-url/ada.git
-          cd ada
-          cmake -B build -DADA_TESTING=OFF -DADA_BENCHMARKS=OFF -DCMAKE_BUILD_TYPE=Release
-          cmake --build build -j$(nproc)
-          sudo cmake --install build
-          cd ..
-          rm -rf ada
-
-      - name: Setup Version & Build Environment
-        run: |
-          # Barcha manbalar ichidagi 'build' papkasida to'g'ri formatdagi version faylini tayyorlash
-          mkdir -p Telegram/build ShadowGram-Desktop/Telegram/build build/Telegram/build
-          
-          printf "AppVersion 5000000\nAppVersionStr 5.0.0\nAppVersionStrSmall 5.0.0\nAppVersionStrMajor 5\nBetaVersion 0\nAlphaChannel 0\n" > /tmp/td_version
-          
-          cp /tmp/td_version Telegram/build/version
-          cp /tmp/td_version ShadowGram-Desktop/Telegram/build/version
-          mkdir -p build && cp /tmp/td_version build/version
-
-          # Qt6 yo'llarini aniqlash
-          export Qt6_DIR=$(find /usr/lib -type d -name "Qt6" | head -n 1)
-          echo "Qt6_DIR=$Qt6_DIR" >> $GITHUB_ENV
-
-      - name: Configure and Compile ShadowGram
-        run: |
-          if [ -f "CMakeLists.txt" ]; then
-            SRC_DIR="."
-          elif [ -f "ShadowGram-Desktop/CMakeLists.txt" ]; then
-            SRC_DIR="ShadowGram-Desktop"
-          else
-            SRC_DIR="."
+          # Agar papka ichida bo'lsa o'sha yerga o'tish
+          if [ -d "ShadowGram-Desktop" ]; then
+            cd ShadowGram-Desktop
           fi
-
-          cmake -B build -S "$SRC_DIR" -G Ninja \
+          
+          # Telegram rasmiy tayyorlash skripti
+          Telegram/build/prepare/linux.sh || true
+          
+          # CMake orqali yig'ish
+          cmake -B out -S . -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_PREFIX_PATH="/usr/lib/x86_64-linux-gnu/cmake;/usr/lib/x86_64-linux-gnu/cmake/Qt6;/usr/include/x86_64-linux-gnu/qt6" \
-            -DQt6_DIR="/usr/lib/x86_64-linux-gnu/cmake/Qt6" \
-            -DDESKTOP_APP_USE_PACKAGED=ON \
-            -DDESKTOP_APP_DISABLE_SPELLCHECK=OFF \
             -DTDESKTOP_API_ID=17349 \
             -DTDESKTOP_API_HASH=344583e45741c457fe1862106095a5eb
+          
+          cmake --build out -j$(nproc)
 
-          cmake --build build -j$(nproc)
-
-      - name: Upload Artifact
+      - name: Upload Binary
         uses: actions/upload-artifact@v4
         with:
-          name: ShadowGram-Linux-Binary
+          name: ShadowGram-Linux-App
           path: |
-            build/bin/
-            build/Telegram/Telegram
-            build/Telegram/ShadowGram
-            build/*.deb
-            build/*.AppImage
+            **/out/bin/Telegram
+            **/out/Telegram
+            **/out/bin/ShadowGram
           if-no-files-found: warn
