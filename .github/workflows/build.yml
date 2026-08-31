@@ -18,7 +18,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            build-essential cmake ninja-build pkg-config libada-dev \
+            build-essential cmake ninja-build pkg-config \
             qtbase5-dev qtbase5-private-dev qttools5-dev qttools5-dev-tools \
             libqt5svg5-dev libssl-dev liblzma-dev libzstd-dev libopenal-dev \
             libavcodec-dev libavformat-dev libswscale-dev libswresample-dev \
@@ -26,6 +26,16 @@ jobs:
             libxcb-record0-dev libxcb-screensaver0-dev libxcb-render-util0-dev \
             libxxhash-dev libminizip-dev libopus-dev libexpected-dev libfmt-dev \
             libglib2.0-dev libgtk-3-dev libappindicator3-dev
+
+      - name: Build and Install Ada URL Library
+        run: |
+          git clone --depth 1 https://github.com/ada-url/ada.git
+          cd ada
+          cmake -B build -DADA_TESTING=OFF -DADA_BENCHMARKS=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j$(nproc)
+          sudo cmake --install build
+          cd ..
+          rm -rf ada
 
       - name: Prepare Version & Environment
         run: |
