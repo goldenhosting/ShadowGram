@@ -36,18 +36,17 @@ jobs:
               cd \$PROJECT_DIR
               
               # 2. Xato berayotgan funksiyani va faylni butunlay zararsizlantiramiz.
-              # 'desktop_app_parse_version' funksiyasini qo'lda majburiy o'zgaruvchilarga bog'laymiz.
               cat << 'EOF' > cmake/version.cmake
               macro(desktop_app_parse_version)
-                  set(desktop_app_version_string "5.0.0")
-                  set(desktop_app_version_macro "5000000")
-                  set(output_name "Telegram")
-                  set(bundle_identifier "com.tdesktop.Telegram")
-                  set(bundle_entitlements "Telegram.entitlements")
+                  set(desktop_app_version_string \"5.0.0\")
+                  set(desktop_app_version_macro \"5000000\")
+                  set(output_name \"Telegram\")
+                  set(bundle_identifier \"com.tdesktop.Telegram\")
+                  set(bundle_entitlements \"Telegram.entitlements\")
               endmacro()
               EOF
               
-              # 3. 'Telegram/build/version' faylini ham yaratib qo'yamiz (har ehtimolga qarshi)
+              # 3. 'Telegram/build/version' faylini ham yaratib qo'yamiz
               mkdir -p Telegram/build
               echo '5.0.0' > Telegram/build/version
               echo '5.0.0' > version
@@ -57,20 +56,19 @@ jobs:
                 -DCMAKE_BUILD_TYPE=Release \
                 -DTDESKTOP_API_ID=17349 \
                 -DTDESKTOP_API_HASH=344583e45741c457fe1862106095a5eb \
-                -DDESKTOP_APP_VERSION_STRING="5.0.0" \
-                -Doutput_name="Telegram"
+                -DDESKTOP_APP_VERSION_STRING=\"5.0.0\" \
+                -Doutput_name=\"Telegram\"
               
               cmake --build out -j\$(nproc)
             "
 
-          - name: Upload Binary
+      - name: Upload Binary
         uses: actions/upload-artifact@v4
         with:
           name: ShadowGram-Linux-App
-          # Bu yerda out papkasidagi barcha fayllarni qidirishni buyuramiz:
           path: |
             **/out/**/*
             **/out/*
             **/*Telegram*
             **/*ShadowGram*
-          if-no-files-found: error # Agar fayl topilmasa, build qulasin va biz logda qayerda xato bo'lganini ko'raylik
+          if-no-files-found: error
