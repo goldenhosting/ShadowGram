@@ -5,6 +5,10 @@ on:
     branches: [ "main", "master" ]
   workflow_dispatch:
 
+# Tizimdagi Node 24 ogohlantirishlarini o'chirish uchun muhit o'zgaruvchisi
+env:
+  ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -35,7 +39,7 @@ jobs:
               fi
               cd \$PROJECT_DIR
               
-              # 2. Xato beruvchi versiya skriptini to'g'ri qiymatlar bilan majburlab almashtiramiz
+              # 2. Versiya skriptini zararsizlantirish
               cat << 'EOF' > cmake/version.cmake
               macro(desktop_app_parse_version)
                   set(desktop_app_version_string \"5.0.0\")
@@ -46,12 +50,11 @@ jobs:
               endmacro()
               EOF
               
-              # 3. Kutilayotgan versiya fayllarini yaratib qo'yamiz
               mkdir -p Telegram/build
               echo '5.0.0' > Telegram/build/version
               echo '5.0.0' > version
               
-              # 4. Loyihani sozlash va yig'ish (Majburiy o'zgaruvchilar bilan)
+              # 3. Loyihani sozlash va yig'ish
               cmake -B out -S . -G Ninja \
                 -DCMAKE_BUILD_TYPE=Release \
                 -DTDESKTOP_API_ID=17349 \
@@ -60,16 +63,22 @@ jobs:
                 -Doutput_name=\"Telegram\"
               
               cmake --build out -j\$(nproc)
+              
+              # 4. ENGM MUHIM QADAM: Yig'ilgan tayyor dasturni loyihaning bosh papkasiga olib chiqamiz
+              # Bu qadam dasturni qayerda yig'ilgan bo'lsa ham qidirib topib, workspace-ga nusxalaydi
+              echo '=== Yigʻilgan fayllarni qidirish va nusxalash ==='
+              find . -type f -name 'Telegram' -o -name 'ShadowGram' | while read -r file; do
+                echo \"Topilgan fayl: \$file\"
+                cp \"\$file\" /usr/src/tdesktop/
+              done
             "
 
       - name: Upload Binary
         uses: actions/upload-artifact@v4
         with:
           name: ShadowGram-Linux-App
-          # Adashib manba kodlarini olib ketmasligi uchun faqat yig'ilgan tayyor fayllarni qidiramiz
+          # Endi fayllar aniq workspace ildizida turgani uchun faqat ularni yuklaymiz
           path: |
-            **/out/bin/Telegram
-            **/out/Telegram
-            **/out/bin/ShadowGram
-            **/out/ShadowGram
+            Telegram
+            ShadowGram
           if-no-files-found: error
