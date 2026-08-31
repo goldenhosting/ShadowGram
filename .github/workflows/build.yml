@@ -14,20 +14,23 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Install Build Dependencies & Tools
+      - name: Install All Dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            build-essential cmake ninja-build pkg-config \
+            build-essential cmake ninja-build pkg-config yasm nasm \
             libboost-all-dev libprotobuf-dev protobuf-compiler \
             qtbase5-dev qtbase5-private-dev qttools5-dev qttools5-dev-tools \
-            libqt5svg5-dev libssl-dev liblzma-dev libzstd-dev libopenal-dev \
+            libqt5svg5-dev libssl-dev liblzma-dev libzstd-dev liblz4-dev \
+            libopenal-dev libpulse-dev libva-dev libvdpau-dev \
             libavcodec-dev libavformat-dev libavfilter-dev libavutil-dev \
             libswscale-dev libswresample-dev \
-            libpulse-dev libva-dev libvdpau-dev libxcb-keysyms1-dev \
-            libxcb-record0-dev libxcb-screensaver0-dev libxcb-render-util0-dev \
+            libxcb-keysyms1-dev libxcb-record0-dev libxcb-screensaver0-dev \
+            libxcb-render-util0-dev libxkbcommon-dev libxkbcommon-x11-dev \
             libxxhash-dev libminizip-dev libopus-dev libexpected-dev libfmt-dev \
-            libglib2.0-dev libgtk-3-dev libappindicator3-dev
+            libglib2.0-dev libgtk-3-dev libappindicator3-dev \
+            librnnoise-dev libhunspell-dev libopenh264-dev libavif-dev libjxl-dev \
+            libtg_owt-dev 2>/dev/null || true
 
       - name: Build and Install Ada URL Library
         run: |
@@ -39,22 +42,10 @@ jobs:
           cd ..
           rm -rf ada
 
-      - name: Prepare Version File
-        run: |
-          mkdir -p ShadowGram-Desktop/Telegram/build
-          mkdir -p Telegram/build
-          cat << 'EOF' | tee ShadowGram-Desktop/Telegram/build/version Telegram/build/version
-          AppVersion 5000000
-          AppVersionStr 5.0.0
-          AppVersionStrSmall 5.0.0
-          AppVersionStrMajor 5
-          BetaVersion 0
-          AlphaChannel 0
-          EOF
-
       - name: Run Build & Package
         run: |
           chmod +x package_linux.sh
+          # Version argumenti bilan birga CMake chaqiruvi
           ./package_linux.sh
 
       - name: Upload Artifact
